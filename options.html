@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Full Page Capture – Sign in</title>
+  <style>
+    :root {
+      --violet: #7c5cff;
+      --blue: #4f7dff;
+      --cyan: #19c8e8;
+      --ink: #eef1ff;
+      --muted: #a9b1d6;
+      --night: #0b0d1f;
+      --glass: rgba(20, 24, 52, 0.62);
+      --line: rgba(160, 175, 255, 0.18);
+      --error: #ff6b8b;
+      --ok: #3ee6a8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; margin: 0; }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--night);
+      overflow: hidden;
+    }
+
+    /* Drifting color fields behind the card. */
+    .aurora, .aurora::before, .aurora::after {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    .aurora {
+      width: 46vmax; height: 46vmax;
+      left: -12vmax; top: -14vmax;
+      background: var(--violet);
+      animation: drift-a 18s ease-in-out infinite alternate;
+    }
+    .aurora::before {
+      content: "";
+      width: 40vmax; height: 40vmax;
+      left: 70vw; top: 40vh;
+      background: var(--cyan);
+      animation: drift-b 22s ease-in-out infinite alternate;
+    }
+    .aurora::after {
+      content: "";
+      width: 34vmax; height: 34vmax;
+      left: 40vw; top: 70vh;
+      background: var(--blue);
+      animation: drift-c 26s ease-in-out infinite alternate;
+    }
+    @keyframes drift-a { to { transform: translate(18vw, 22vh) scale(1.15); } }
+    @keyframes drift-b { to { transform: translate(-30vw, -28vh) scale(0.85); } }
+    @keyframes drift-c { to { transform: translate(-36vw, -40vh) scale(1.2); } }
+
+    .card {
+      position: relative;
+      width: min(100%, 400px);
+      padding: 36px 32px 28px;
+      border-radius: 24px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      box-shadow: 0 30px 80px -20px rgba(4, 6, 24, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+      animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    /* Slowly rotating gradient rim. */
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: conic-gradient(from var(--angle), var(--violet), var(--cyan), var(--blue), var(--violet));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.7;
+      animation: spin 8s linear infinite;
+      pointer-events: none;
+    }
+    @property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @keyframes spin { to { --angle: 360deg; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(0.98); } }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 26px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--violet), var(--cyan), var(--blue), var(--violet));
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: sheen 6s linear infinite;
+    }
+    @keyframes sheen { to { background-position: 300% 0; } }
+
+    .subtitle { margin: 0 0 22px; color: var(--muted); }
+
+    form > *, #logged-in > * { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    form > :nth-child(1), #logged-in > :nth-child(1) { animation-delay: 0.10s; }
+    form > :nth-child(2), #logged-in > :nth-child(2) { animation-delay: 0.16s; }
+    form > :nth-child(3) { animation-delay: 0.22s; }
+    form > :nth-child(4) { animation-delay: 0.28s; }
+    form > :nth-child(5) { animation-delay: 0.34s; }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      font: inherit;
+      color: var(--ink);
+      background: rgba(8, 10, 30, 0.55);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.25s, background 0.2s;
+    }
+    input:hover { border-color: rgba(160, 175, 255, 0.35); }
+    input:focus {
+      border-color: var(--blue);
+      background: rgba(8, 10, 30, 0.75);
+      box-shadow: 0 0 0 4px rgba(79, 125, 255, 0.22), 0 0 24px -4px rgba(25, 200, 232, 0.45);
+    }
+
+    .actions { display: flex; gap: 10px; margin-top: 24px; }
+
+    button {
+      position: relative;
+      flex: 1;
+      padding: 12px 16px;
+      font: inherit;
+      font-weight: 650;
+      border-radius: 12px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.25s, background-position 0.5s, opacity 0.2s;
+    }
+    button:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+    button:disabled { cursor: progress; opacity: 0.7; }
+    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+    .primary {
+      color: #fff;
+      border: 0;
+      background: linear-gradient(110deg, var(--violet), var(--blue) 50%, var(--cyan));
+      background-size: 200% 100%;
+      box-shadow: 0 10px 30px -10px rgba(124, 92, 255, 0.8);
+    }
+    .primary:hover:not(:disabled) {
+      background-position: 100% 0;
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px -10px rgba(25, 200, 232, 0.8);
+    }
+    /* Light sweep across the primary button on hover. */
+    .primary::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+      transform: translateX(-120%);
+    }
+    .primary:hover:not(:disabled)::after { transition: transform 0.7s; transform: translateX(120%); }
+
+    .ghost {
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--line);
+    }
+    .ghost:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(25, 200, 232, 0.08);
+      transform: translateY(-2px);
+    }
+
+    /* Spinner shown on the button that was pressed. */
+    button.busy { color: transparent; }
+    button.busy::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      animation: turn 0.7s linear infinite;
+    }
+    @keyframes turn { to { transform: rotate(360deg); } }
+
+    #logged-in p { margin: 0 0 4px; color: var(--muted); }
+    #current-user { color: var(--ink); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ok);
+      background: rgba(62, 230, 168, 0.1);
+      border: 1px solid rgba(62, 230, 168, 0.3);
+    }
+    .badge::before {
+      content: "";
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      animation: pulse 1.8s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(62, 230, 168, 0.7); }
+      100% { box-shadow: 0 0 0 10px rgba(62, 230, 168, 0); }
+    }
+    kbd {
+      padding: 1px 7px;
+      border-radius: 6px;
+      font: 600 12px/1.6 ui-monospace, monospace;
+      color: var(--ink);
+      background: rgba(124, 92, 255, 0.18);
+      border: 1px solid rgba(124, 92, 255, 0.45);
+      border-bottom-width: 2px;
+    }
+
+    #message {
+      min-height: 1.5em;
+      margin: 18px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    #message.show { animation: fade-in 0.35s ease-out; }
+    #message.error { color: var(--error); animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+    #message.ok { color: var(--ok); animation: pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
+    @keyframes pop { from { opacity: 0; transform: scale(0.9); } }
+    @keyframes shake {
+      10%, 90% { transform: translateX(-1px); }
+      20%, 80% { transform: translateX(3px); }
+      30%, 50%, 70% { transform: translateX(-5px); }
+      40%, 60% { transform: translateX(5px); }
+    }
+
+    /* Upload progress panel. */
+    #upload {
+      margin: 0 0 20px;
+      padding: 14px 16px 16px;
+      border-radius: 16px;
+      background: rgba(79, 125, 255, 0.1);
+      border: 1px solid rgba(79, 125, 255, 0.3);
+      animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .upload-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .upload-head strong { color: var(--ink); font-weight: 650; }
+    #upload-percent { font-weight: 750; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .meter {
+      position: relative;
+      height: 8px;
+      margin-top: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(160, 175, 255, 0.14);
+    }
+    #upload-bar {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--violet), var(--blue), var(--cyan));
+      box-shadow: 0 0 14px rgba(25, 200, 232, 0.6);
+      transition: width 0.35s ease-out;
+      overflow: hidden;
+    }
+    /* Moving highlight over the filled part. */
+    #upload-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      transform: translateX(-100%);
+      animation: stream 1.2s ease-in-out infinite;
+    }
+    #upload.processing #upload-bar { width: 100% !important; }
+    #upload.processing #upload-bar::after { animation-duration: 0.8s; }
+    @keyframes stream { to { transform: translateX(100%); } }
+    #upload-detail { margin: 8px 0 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    button:disabled, input:disabled { cursor: not-allowed; }
+    input:disabled { opacity: 0.55; }
+
+    [hidden] { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <main class="card">
+    <h1>Full Page Capture</h1>
+    <p class="subtitle">Sign in to upload your captures.</p>
+
+    <section id="upload" role="status" aria-live="polite" hidden>
+      <div class="upload-head">
+        <span>Uploading <strong id="upload-domain"></strong></span>
+        <span id="upload-percent">0%</span>
+      </div>
+      <div class="meter"><div id="upload-bar"></div></div>
+      <p id="upload-detail"></p>
+    </section>
+
+    <form id="login-form" hidden>
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="48"
+        autocapitalize="none" spellcheck="false">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required
+        minlength="12" maxlength="128">
+      <div class="actions">
+        <button class="primary" type="submit" value="signin">Sign in</button>
+        <button class="ghost" type="submit" value="signup">Create account</button>
+      </div>
+    </form>
+
+    <section id="logged-in" hidden>
+      <span class="badge">Signed in</span>
+      <p>Signed in as <strong id="current-user"></strong>.</p>
+      <p>Press <kbd>Alt</kbd> + <kbd>W</kbd> on any page to capture and upload it.</p>
+      <div class="actions">
+        <button id="logout" class="ghost" type="button">Sign out</button>
+      </div>
+    </section>
+
+    <p id="message" role="status"></p>
+  </main>
+
+  <script src="options.js"></script>
+</body>
+</html>
