@@ -82,13 +82,26 @@
     stop(event, form, "You pressed Enter to send this form.");
   }, true);
 
+  // While the prompt is open, Enter captures the page and Esc closes the prompt.
   window.addEventListener("keydown", event => {
-    if (prompt && event.key === "Escape") {
+    if (!prompt || !event.isTrusted) return;
+    if (event.key === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
       prompt.leave();
+    } else if (event.key === "Enter" && !event.composedPath().includes(prompt.host) &&
+        !event.isComposing && !event.repeat &&
+        !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      requestCapture();
     }
   }, true);
+
+  function requestCapture() {
+    hidePrompt();
+    chrome.runtime.sendMessage({ type: "capture-request" }).catch(() => {});
+  }
 
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id !== chrome.runtime.id) return false;
@@ -202,7 +215,7 @@
         </div>
         <div class="actions">
           <button class="capture" type="button">Capture now</button>
-          <span class="hint">or <kbd>Alt</kbd>+<kbd>W</kbd></span>
+          <span class="hint">or <kbd>Enter</kbd> / <kbd>Alt</kbd>+<kbd>W</kbd></span>
         </div>
         <div class="timer"></div>
       </div>`;
@@ -212,6 +225,7 @@
     root.querySelector(".detail").textContent = `${detailText} Do it again to continue.`;
 
     const api = {
+      host,
       remove() { host.remove(); },
       leave() {
         if (prompt !== api) return;
@@ -223,10 +237,7 @@
     // The countdown bar pauses on hover; the prompt closes when it runs out.
     timer.addEventListener("animationend", () => api.leave());
     root.querySelector(".close").addEventListener("click", () => api.leave());
-    root.querySelector(".capture").addEventListener("click", () => {
-      hidePrompt();
-      chrome.runtime.sendMessage({ type: "capture-request" }).catch(() => {});
-    });
+    root.querySelector(".capture").addEventListener("click", requestCapture);
 
     // Keep clicks inside the prompt away from the page's own handlers.
     for (const type of ["click", "mousedown", "pointerdown", "mouseup", "pointerup"]) {

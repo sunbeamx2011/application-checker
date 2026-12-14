@@ -12,7 +12,7 @@ Full Page Capture is a Chrome extension that captures the current web page as a 
 
 ## Capture reminder
 
-On every website, the first click on a link or button labelled with words like **Next**, **Apply**, **Submit**, **Review**, **Continue** or **Send** is held back, and a prompt suggests capturing the page first. Pressing Enter to send a form counts too, except in search boxes. The prompt closes after 5 seconds (hover to pause it), with **Esc**, or with **×**. Click the same button again to go on. The click after a capture goes through without asking. The word list is at the top of `guard.js`.
+On every website, the first click on a link or button labelled with words like **Next**, **Apply**, **Submit**, **Review**, **Continue** or **Send** is held back, and a prompt suggests capturing the page first. Pressing Enter to send a form counts too, except in search boxes. While the prompt is open, press **Enter** (or click **Capture now**) to capture the page. The prompt closes after 5 seconds (hover to pause it), with **Esc**, or with **×**. Click the same button again to go on. The click after a capture goes through without asking. The word list is at the top of `guard.js`.
 
 This needs access to all websites, which Chrome mentions when you install or update the extension.
 
