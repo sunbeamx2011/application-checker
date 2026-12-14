@@ -305,18 +305,33 @@ async function capturePage(tab) {
   let canvas;
   let context;
   let covered = 0;
+  let retries = 0;
+  const sameSize = state => state.innerWidth === innerWidth && state.innerHeight === innerHeight &&
+    state.viewportWidth === viewportWidth && state.viewportHeight === viewportHeight;
+  // Pages often shift a little while scrolling (lazy content, sticky headers, scrollbars).
+  // Retry a step a few times before giving up, and say what went wrong.
+  function retry(reason) {
+    if (++retries > 4) throw new Error(`${reason} Try again with the tab still.`);
+  }
   try {
     if (initial.url !== tab.url) throw new Error("The page changed before capture.");
     if (viewportWidth < 1 || viewportHeight < 1) throw new Error("The tab has no visible area.");
     while (covered < height) {
       const requested = Math.max(0, Math.min(covered, height - viewportHeight));
       const before = await updatePage("scroll", requested);
-      const end = Math.min(height, before.top + viewportHeight);
-      if (before.url !== initial.url || before.top > covered + 0.5 || end <= covered ||
-          before.innerWidth !== innerWidth || before.innerHeight !== innerHeight ||
-          before.viewportWidth !== viewportWidth || before.viewportHeight !== viewportHeight) {
-        throw new Error("The page moved or resized during capture. Try again with the tab still.");
+      if (before.url !== initial.url) throw new Error("The page navigated during capture.");
+      if (!sameSize(before)) {
+        retry("The window or page width changed during capture.");
+        await new Promise(resolve => setTimeout(resolve, 300));
+        continue;
       }
+      if (before.top > covered + 0.5) {
+        retry("The page scrolled by itself during capture.");
+        continue;
+      }
+      const end = Math.min(height, before.top + viewportHeight);
+      // The page got shorter than when the capture started: keep what is captured.
+      if (end <= covered + 0.5) break;
 
       // Chrome allows at most two visible-tab screenshots per second.
       await new Promise(resolve => setTimeout(resolve, Math.max(0, lastScreenshot + 550 - performance.now())));
@@ -326,10 +341,11 @@ async function capturePage(tab) {
       const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
       const after = await updatePage("measure");
       const [current] = await chrome.tabs.query({ windowId: tab.windowId, active: true });
-      if (current?.id !== tab.id || after.url !== initial.url || after.top !== before.top ||
-          after.viewportWidth !== viewportWidth || after.viewportHeight !== viewportHeight ||
-          after.innerWidth !== innerWidth || after.innerHeight !== innerHeight) {
-        throw new Error("The tab or scroll position changed during capture.");
+      if (current?.id !== tab.id) throw new Error("Keep the captured tab active until the PNG is ready.");
+      if (after.url !== initial.url) throw new Error("The page navigated during capture.");
+      if (Math.abs(after.top - before.top) > 0.5 || !sameSize(after)) {
+        retry("The page scrolled or resized while the screenshot was taken.");
+        continue;
       }
 
       const bitmap = await createImageBitmap(await (await fetch(url)).blob());
@@ -360,6 +376,13 @@ async function capturePage(tab) {
     await updatePage("restore").catch(() => {});
   }
 
+  if (!canvas) throw new Error("Nothing on the page could be captured.");
+  const usedHeight = Math.round(covered * canvas.height / height);
+  if (usedHeight > 0 && usedHeight < canvas.height) {
+    const cropped = new OffscreenCanvas(canvas.width, usedHeight);
+    cropped.getContext("2d").drawImage(canvas, 0, 0);
+    canvas = cropped;
+  }
   return canvas.convertToBlob({ type: "image/png" });
 }
 
